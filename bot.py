@@ -8,13 +8,24 @@ from humanitix import Humanitix
 
 # Load environment variables
 load_dotenv()
+
 token = os.getenv("BOT_TOKEN")
+if not token:
+    raise RuntimeError(
+        "BOT_TOKEN is missing. Add it to your .env file or hosting environment."
+    )
 
 # Initialize Humanitix client
 humanitix = Humanitix()
 
-# Create bot
-bot = commands.Bot(command_prefix='!', intents=discord.Intents.default())
+# The bot reads messages such as "@bot list events".
+intents = discord.Intents.default()
+intents.message_content = True
+
+bot = commands.Bot(
+    command_prefix="!",
+    intents=intents,
+)
 
 @bot.event # run when bot is ready
 # async wait for discord response
