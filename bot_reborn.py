@@ -94,9 +94,37 @@ async def event_details(interaction: discord.Interaction, event_name: str):
         event_name: event name
 
     """
-    msg = humanitix.show_event_details_by_name(event_name)
-    logger.info(msg)
-    await interaction.response.send_message(msg)
+    event = humanitix.show_event_details_by_name(event_name)
+
+    embed = discord.Embed(title=f"{event.get("name")}", url=f"{event.get("url")}")
+
+    embed.set_image(url=event.get("bannerImage"))
+    embed.add_field(name="ID", value=f"{event.get("id")}", inline=False)
+
+    embed.add_field(name="Venue", value=f"{event.get("venue")}", inline=False)
+    embed.add_field(name="Start", value=f"{event.get("start_fmt")}", inline=False)
+    embed.add_field(name="End", value=f"{event.get("end_fmt")}", inline=False)
+
+    # Ticket status
+    total_capacity = event.get("total_capacity")
+    attendee_data = humanitix.get_event_attendees(event.get("id"))
+    total_sold = attendee_data.get("total_attendees", 0) if attendee_data else 0
+    tickets_remaining = max(0, total_capacity - total_sold) if total_capacity is not None else "N/A"
+
+    embed.add_field(name="Total Capacity", value=str(total_capacity) if total_capacity is not None else "N/A", inline=True)
+    embed.add_field(name="Attendees", value=str(total_sold), inline=True)
+    embed.add_field(name="Tickets Remaining", value=str(tickets_remaining), inline=True)
+
+    embed.add_field(name="Description", value=f"{event.get("description")}", inline=False)
 
 
-client.run(token)
+
+
+
+    await interaction.response.send_message(embed=embed)
+
+
+
+
+if __name__ == "__main__":
+    client.run(token)

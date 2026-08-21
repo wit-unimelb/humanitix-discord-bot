@@ -92,15 +92,21 @@ class Humanitix:
         start_fmt = format_dt(start)
         end_fmt = format_dt(end)
         venue = event.get("eventLocation", {}).get("venueName", "?")
+        bannerImage = event.get("bannerImage", "").get("url", "")
         url = event.get("url", None)
-        msg = f"**{name}** (ID: `{eid}`)\n"
-        msg += f"**Venue:** {venue}\n"
-        msg += f"**Start:** {start_fmt}\n"
-        msg += f"**End:** {end_fmt}\n"
-        msg += f"**Description:**\n{desc.strip()}\n"
-        if url:
-            msg += f"[Event Link]({url})"
-        return msg
+
+        event_fields = dict()
+        event_fields["name"] = name
+        event_fields["id"] = eid
+        event_fields["venue"] = venue
+        event_fields["start_fmt"] = start_fmt
+        event_fields["end_fmt"] = end_fmt
+        event_fields["description"] = desc.strip()
+        event_fields["bannerImage"] = bannerImage
+        event_fields["url"] = url
+        event_fields["total_capacity"] = event.get("totalCapacity", None)
+
+        return event_fields
     
     def list_events(self, year: int):
         """Get a formatted list of all events."""
