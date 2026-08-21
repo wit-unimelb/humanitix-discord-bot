@@ -47,6 +47,21 @@ client = Client(command_prefix="!", intents=intents)
 GUILD_ID = discord.Object(id=739065896403730483)
 
 
+@client.tree.command(name="help", description="Show available commands", guild=GUILD_ID)
+async def help_command(interaction: discord.Interaction):
+    """Sends an overview of all available bot commands
+
+    Args:
+        interaction: Discord interaction object
+
+    """
+    embed = discord.Embed(title="Humanitix Bot Commands", color=discord.Color.blurple())
+    embed.add_field(name="/list_events [year]", value="List all events for a given year. Defaults to the current year.", inline=False)
+    embed.add_field(name="/event_details event_name:", value="Show full details for an event, including venue, dates, and ticket status.", inline=False)
+    embed.add_field(name="/update_capacity event_name: new_capacity:", value="Update the total ticket capacity for an event. Shows a before/after summary.", inline=False)
+    await interaction.response.send_message(embed=embed)
+
+
 @client.tree.command(name="list_events", description="List all events", guild=GUILD_ID)
 async def list_events(interaction: discord.Interaction, year: int = None):
     """List all the events in a given year, if no year is specified, the current year is used
@@ -117,13 +132,65 @@ async def event_details(interaction: discord.Interaction, event_name: str):
 
     embed.add_field(name="Description", value=f"{event.get("description")}", inline=False)
 
-
-
-
-
     await interaction.response.send_message(embed=embed)
 
+# TODO: get update event permission
+@client.tree.command(name="update_capacity", description="Update ticket capacity for an event", guild=GUILD_ID)
+@app_commands.autocomplete(event_name=event_name_autocomplete)
+async def update_capacity(interaction: discord.Interaction, event_name: str, new_capacity: int):
+    """Updates the ticket capacity for a given event and shows before/after changes
 
+    Args:
+        interaction: Discord interaction object
+        event_name: Event name (with autocomplete)
+        new_capacity: New total ticket capacity
+
+    """
+    await interaction.response.defer()
+
+    # fetch current state before making changes
+    event = humanitix.show_event_details_by_name(event_name)
+    if isinstance(event, str):
+        await interaction.followup.send(f"Error: {event}")
+        return
+
+    old_capacity = event.get("total_capacity")
+    attendee_data = humanitix.get_event_attendees(event.get("id"))
+    total_sold = attendee_data.get("total_attendees", 0) if attendee_data else 0
+    old_remaining = max(0, old_capacity - total_sold) if old_capacity is not None else "N/A"
+
+    result = humanitix.update_ticket_capacity(event_name, new_capacity)
+
+    # update_ticket_capacity returns a string starting with the checkmark unicode on success
+    if not result.startswith("\u2705"):
+        await interaction.followup.send(result)
+        return
+
+    new_remaining = max(0, new_capacity - total_sold)
+
+    embed = discord.Embed(
+        title=f"Capacity Updated: {event.get('name')}",
+        color=discord.Color.green(),
+    )
+
+    embed.add_field(name="Before", value="", inline=False)
+    embed.add_field(
+        name="Capacity",
+        value=str(old_capacity) if old_capacity is not None else "N/A",
+        inline=True,
+    )
+    embed.add_field(name="Attendees", value=str(total_sold), inline=True)
+    embed.add_field(name="Remaining", value=str(old_remaining), inline=True)
+
+    # blank row to visually separate before and after sections
+    embed.add_field(name="\u200b", value="\u200b", inline=False)
+
+    embed.add_field(name="After", value="", inline=False)
+    embed.add_field(name="Capacity", value=str(new_capacity), inline=True)
+    embed.add_field(name="Attendees", value=str(total_sold), inline=True)
+    embed.add_field(name="Remaining", value=str(new_remaining), inline=True)
+
+    await interaction.followup.send(embed=embed)
 
 
 if __name__ == "__main__":
