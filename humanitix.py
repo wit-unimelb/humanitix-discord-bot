@@ -4,6 +4,9 @@ import difflib
 from datetime import datetime
 import os
 from dotenv import load_dotenv
+import logging
+from datetime import datetime
+
 
 # Load environment variables
 load_dotenv()
@@ -89,17 +92,23 @@ class Humanitix:
         start_fmt = format_dt(start)
         end_fmt = format_dt(end)
         venue = event.get("eventLocation", {}).get("venueName", "?")
+        bannerImage = event.get("bannerImage", "").get("url", "")
         url = event.get("url", None)
-        msg = f"**{name}** (ID: `{eid}`)\n"
-        msg += f"**Venue:** {venue}\n"
-        msg += f"**Start:** {start_fmt}\n"
-        msg += f"**End:** {end_fmt}\n"
-        msg += f"**Description:**\n{desc.strip()}\n"
-        if url:
-            msg += f"[Event Link]({url})"
-        return msg
+
+        event_fields = dict()
+        event_fields["name"] = name
+        event_fields["id"] = eid
+        event_fields["venue"] = venue
+        event_fields["start_fmt"] = start_fmt
+        event_fields["end_fmt"] = end_fmt
+        event_fields["description"] = desc.strip()
+        event_fields["bannerImage"] = bannerImage
+        event_fields["url"] = url
+        event_fields["total_capacity"] = event.get("totalCapacity", None)
+
+        return event_fields
     
-    def list_events(self):
+    def list_events(self, year: int):
         """Get a formatted list of all events."""
         if not self.validate_api_key():
             return "❌ HUMANITIX_API_KEY not set in .env file."
@@ -109,13 +118,32 @@ class Humanitix:
             events = data.get("events", [])
             if not events:
                 return "No events found."
-            
-            msg = "**Your Humanitix Events:**\n"
-            for e in events[:10]:  # Show up to 10 events
+
+            msg = "**Your Humanitix Events:**\n```\n"
+            msg += f"{'Event':<60} {'Event Date':<12}\n"
+            msg += "-" * 73 + "\n"
+
+            for e in events:
+
+                default_date = "1999-99-99"
+
                 name = e.get("name", "Unnamed Event")
-                msg += f"- {name}\n"
-            if len(events) > 10:
-                msg += f"...and {len(events)-10} more."
+                start_date_str = e.get("startDate", default_date)
+
+                start_date_match = re.search(r"\d{4}-\d{2}-\d{2}", start_date_str)
+
+                if not start_date_match:
+                    continue
+
+                start_date_str = start_date_match.group()
+                event_year = int(start_date_str[:4])
+
+                if event_year != year:
+                    continue
+
+                msg += f"{name:<60} {start_date_match.group():<12}\n"
+
+            msg += "```"
             return msg
         except Exception as e:
             return f"Error fetching events: {e}"
